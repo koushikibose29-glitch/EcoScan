@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EcoLens 🌿</title>
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<!-- Tesseract.js OCR — runs fully in the browser, no server needed -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<body>
+  <!-- Auth Screen -->
+  <div id="auth-screen" class="screen active">
+    <div class="auth-card">
+      <div class="logo">🌿 EcoLens</div>
+      <p class="tagline">See the impact. Make the change.</p>
+
+      <div class="tab-bar">
+        <button class="tab active" onclick="switchTab('login')">Login</button>
+        <button class="tab" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <input type="text" id="login-username" placeholder="Username" required />
+        <input type="password" id="login-password" placeholder="Password" required />
+        <button type="submit" class="btn-primary">Login</button>
+      </form>
+
+      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+        <input type="text" id="reg-username" placeholder="Username" required />
+        <input type="email" id="reg-email" placeholder="Email" required />
+        <input type="password" id="reg-password" placeholder="Password" required />
+        <button type="submit" class="btn-primary">Create Account</button>
+      </form>
+
+      <p id="auth-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-screen" class="screen hidden">
+    <!-- Nav -->
+    <nav class="navbar">
+      <div class="nav-logo">🌿 EcoLens</div>
+      <div class="nav-links">
+        <button class="nav-btn active" onclick="showPage('scanner')">📷 Scanner</button>
+        <button class="nav-btn" onclick="showPage('profile')">🧬 Eco-DNA</button>
+        <button class="nav-btn" onclick="showPage('games')">🎮 Games</button>
+        <button class="nav-btn" onclick="showPage('chatbot')">🤖 EcoBot</button>
+      </div>
+      <div class="nav-user">
+        <span id="nav-points">0 pts</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+      </div>
+    </nav>
+
+    <!-- Scanner Page -->
+    <div id="page-scanner" class="page active">
+      <div class="page-header">
+        <h1>Carbon Footprint Scanner</h1>
+        <p>Scan products to discover their environmental impact</p>
+      </div>
+
+      <div class="scan-tabs">
+        <button class="scan-tab active" onclick="switchScanTab('image')">📷 Image/Receipt</button>
+        <button class="scan-tab" onclick="switchScanTab('barcode')">🔢 Barcode</button>
+        <button class="scan-tab" onclick="switchScanTab('text')">✏️ Text</button>
+      </div>
+
+      <div id="scan-image" class="scan-panel active">
+        <!-- Image preview -->
+        <div class="ocr-layout">
+          <div class="upload-zone" id="upload-zone"
+               onclick="document.getElementById('file-input').click()"
+               ondragover="event.preventDefault()"
+               ondrop="handleDrop(event)">
+            <div class="upload-icon" id="upload-icon">📸</div>
+            <p id="upload-label">Click or drag a product image / receipt</p>
+            <input type="file" id="file-input" accept="image/*" onchange="handleImageScan(event)" hidden />
+          </div>
+          <img id="ocr-preview" class="ocr-preview hidden" alt="Preview" />
+        </div>
+
+        <!-- OCR progress -->
+        <div id="ocr-progress-wrap" class="ocr-progress-wrap hidden">
+          <div class="ocr-progress-bar">
+            <div id="ocr-progress-fill" class="ocr-progress-fill"></div>
+          </div>
+          <p id="ocr-status-text" class="ocr-status-text">Initialising OCR…</p>
+        </div>
+
+        <!-- Extracted text -->
+        <div id="ocr-text-box" class="ocr-text-box hidden">
+          <div class="ocr-text-header">
+            <span>📄 Extracted Text</span>
+            <button class="btn-tiny" onclick="toggleOcrText()">Toggle</button>
+          </div>
+          <pre id="ocr-raw-text" class="ocr-raw-text"></pre>
+        </div>
+      </div>
+
+      <div id="scan-barcode" class="scan-panel hidden">
+        <div class="input-group">
+          <input type="text" id="barcode-input" placeholder="Enter barcode number..." />
+          <button class="btn-primary" onclick="handleBarcodeScan()">Scan</button>
+        </div>
+        <p class="hint">Try: 012345678901 or 098765432109</p>
+      </div>
+
+      <div id="scan-text" class="scan-panel hidden">
+        <div class="input-group vertical">
+          <textarea id="text-input" placeholder="Type or paste product name / receipt text..." rows="4"></textarea>
+          <button class="btn-primary" onclick="handleTextScan()">Analyze</button>
+        </div>
+      </div>
+
+      <div id="scan-result" class="scan-result hidden"></div>
+
+      <div class="scan-history">
+        <h2>Recent Scans</h2>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </div>
+
+    <!-- Profile / Eco-DNA Page -->
+    <div id="page-profile" class="page hidden">
+      <div class="page-header">
+        <h1>Your Eco-DNA</h1>
+        <p>Your personal sustainability story</p>
+      </div>
+      <div id="eco-dna-content"></div>
+    </div>
+
+    <!-- Games Page -->
+    <div id="page-games" class="page hidden">
+      <div class="page-header">
+        <h1>Eco-Games</h1>
+        <p>Challenges that make sustainability fun</p>
+      </div>
+      <div id="games-content"></div>
+    </div>
+
+    <!-- Chatbot Page -->
+    <div id="page-chatbot" class="page hidden">
+      <div class="page-header">
+        <h1>EcoBot 🤖</h1>
+        <p>Ask about disposal, greener swaps, or your last scanned product</p>
+      </div>
+
+      <!-- Last-scan context panel (populated by initChatbot) -->
+      <div id="chat-context-panel" class="chat-context-panel hidden"></div>
+
+      <!-- General quick chips -->
+      <div class="chat-quick-chips">
+        <button class="chip" onclick="sendChip('Give me an eco tip')">💡 Eco tip</button>
+        <button class="chip" onclick="sendChip('Tell me an eco story')">🌍 Eco story</button>
+        <button class="chip" onclick="sendChip('How do I recycle plastic?')">♻️ Plastic</button>
+        <button class="chip" onclick="sendChip('How do I recycle glass?')">🫙 Glass</button>
+        <button class="chip" onclick="sendChip('How do I dispose of electronics?')">📱 E-waste</button>
+        <button class="chip" onclick="sendChip('What is a greener alternative to beef?')">🥩 Beef swap</button>
+      </div>
+
+      <div class="chat-container">
+        <div id="chat-messages" class="chat-messages">
+          <div class="chat-msg bot">
+            <span class="avatar">🌿</span>
+            <div class="bubble">Hey! I'm EcoBot 🌱 Ask me about recycling, disposal tips, or greener alternatives — or tap a chip above to get started!</div>
+          </div>
+        </div>
+        <div class="chat-input-bar">
+          <input type="text" id="chat-input" placeholder="Ask EcoBot anything..." onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn-primary" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="static/app.js"></script>
+</body>
+</html>
